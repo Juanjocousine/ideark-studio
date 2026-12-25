@@ -2,7 +2,7 @@
 
 Fábrica digital local para producir páginas web. Esta versión hace operativos Studio Web, Proyectos, Activos y Calidad. Care, IA, Automatizaciones y Aplicaciones aparecen como módulos futuros y no ejecutan nada.
 
-Los datos de ejemplo son ficticios y están marcados como demostración. No hay conexión con ComeCerca, Ideark Comercial, Experience, Central ni Radar.
+Los datos de ejemplo son ficticios y están marcados como demostración. Comercial puede dejar un archivo local del contrato 0.1.0; Studio lo lee en Integraciones y crea el proyecto por el UUID, sin llamadas de red. ComeCerca, Experience, Central y Radar siguen sin conexión.
 
 ## Abrir en este equipo
 
@@ -34,6 +34,7 @@ Los proyectos se guardan en el navegador (`localStorage`, clave `ideark.studio.v
 5. Ejecutar el control de calidad sobre la web exportable.
 6. Descargar un ZIP con `index.html`, `styles.css`, `site.js`, `LEEME.txt` y las imágenes subidas.
 7. Abrir `index.html` del ZIP sin Ideark Studio.
+8. Importar en Integraciones una entrega ficticia de Comercial y abrir el proyecto creado.
 
 Hay tres proyectos de demostración: Mar de Olivos (restaurante), Obradores del Turia (reformas) y Clínica Alba Norte (clínica). No representan negocios reales.
 

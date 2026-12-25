@@ -1,0 +1,103 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { createStudioStore, type KeyValueStorage } from './store'
+import { parseHandoffFile, studioDraftFromHandoff, validateStudioHandoff } from './handoff'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const alta = JSON.parse(readFileSync(resolve(here, '../fixtures/alta-ficticia.json'), 'utf8'))
+const cancelacion = JSON.parse(readFileSync(resolve(here, '../fixtures/cancelacion-ficticia.json'), 'utf8'))
+
+function memory(): KeyValueStorage {
+  const data = new Map<string, string>()
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: (key) => data.delete(key),
+  }
+}
+
+describe('entrega Comercial a Studio', () => {
+  it('acepta el alta ficticia del contrato 0.1.0', () => {
+    expect(validateStudioHandoff(alta)).toEqual({ ok: true })
+  })
+
+  it('convierte el alta en un borrador sin datos de contacto', () => {
+    const result = studioDraftFromHandoff(alta)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.draft).toMatchObject({
+      name: 'Web ficticia Delta',
+      client: 'Cliente pendiente de completar en Studio',
+      status: 'nuevo',
+      templateId: 'servicios',
+      dueDate: '2026-12-20',
+      demo: true,
+      comercialId: '10000000-0000-4000-8000-000000000002',
+      revision: 1,
+    })
+    expect(result.draft.briefing).toContain('Carta digital: Mostrar los platos sintéticos de prueba.')
+    expect(result.draft.briefing).toContain('Extra aceptado: Segunda traducción de ejemplo')
+    expect(JSON.stringify(result.draft)).not.toMatch(/@|\+34|tel[eé]fono|correo/i)
+  })
+
+  it('deja la fecha vacía cuando Comercial no envía entrega', () => {
+    const sinFecha = structuredClone(alta)
+    sinFecha.project.dates.due = null
+    const result = studioDraftFromHandoff(sinFecha)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.draft.dueDate).toBe('')
+  })
+
+  it('no convierte una cancelación ni un archivo con contacto', () => {
+    expect(studioDraftFromHandoff(cancelacion)).toEqual({
+      ok: false,
+      reason: 'Studio 1.0 no tiene un estado cancelado. Esta entrega no se convierte en proyecto.',
+    })
+    const conContacto = structuredClone(alta)
+    conContacto.project.requirements[0].description = 'Llamar al +34 600 111 222 o escribir a cliente@ejemplo.es'
+    expect(studioDraftFromHandoff(conContacto)).toEqual({
+      ok: false,
+      reason: 'La entrega no debe incluir datos de contacto.',
+    })
+  })
+
+  it('crea el proyecto una sola vez y rechaza una revisión que no avanza', () => {
+    const store = createStudioStore({
+      storage: memory(),
+      now: () => '2026-12-25T18:00:00.000Z',
+      id: () => 'hid1',
+    })
+    const first = store.importComercialHandoff(JSON.stringify(alta))
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    expect(first.created).toBe(true)
+    expect(first.project.external.comercial).toBe('10000000-0000-4000-8000-000000000002')
+    expect(first.project.history.some((event) => event.message.includes('Carta digital'))).toBe(true)
+
+    const again = store.importComercialHandoff(JSON.stringify(alta))
+    expect(again).toEqual({
+      ok: false,
+      reason: 'Esta entrega ya está en Studio con la misma revisión o una posterior.',
+    })
+
+    const newer = structuredClone(alta)
+    newer.revision = 2
+    newer.project.title = 'Web ficticia Delta revisada'
+    newer.project.status = 'development'
+    const updated = store.importComercialHandoff(JSON.stringify(newer))
+    expect(updated.ok).toBe(true)
+    if (!updated.ok) return
+    expect(updated.created).toBe(false)
+    expect(updated.project.id).toBe(first.project.id)
+    expect(updated.project.name).toBe('Web ficticia Delta revisada')
+    expect(updated.project.status).toBe('en_produccion')
+    expect(store.getState().projects.filter((project) => project.external.comercial === first.project.external.comercial)).toHaveLength(1)
+  })
+
+  it('rechaza un archivo ilegible', () => {
+    expect(parseHandoffFile('{roto')).toEqual({ ok: false, reason: 'No se ha podido leer el archivo.' })
+  })
+})
