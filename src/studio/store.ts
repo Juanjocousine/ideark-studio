@@ -406,7 +406,7 @@ export function createStudioStore(options: {
           owner: draft.owner,
           dueDate: draft.dueDate,
           status: draft.status,
-          demo: true,
+          demo: false,
           handoffRevision: draft.revision,
           updatedAt: stamp,
           history: [
@@ -448,7 +448,7 @@ export function createStudioStore(options: {
         time: emptyTime(),
         estimateMinutes: null,
         external: { ...emptyExternal(), comercial: draft.comercialId },
-        demo: true,
+        demo: false,
         handoffRevision: draft.revision,
       }
       commit({ ...snapshot, projects: [project, ...snapshot.projects] }, true)

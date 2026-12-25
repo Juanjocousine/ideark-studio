@@ -33,7 +33,8 @@ describe('entrega Comercial a Studio', () => {
       status: 'nuevo',
       templateId: 'servicios',
       dueDate: '2026-12-20',
-      demo: true,
+      demo: false,
+      owner: '',
       comercialId: '10000000-0000-4000-8000-000000000002',
       revision: 1,
     })
@@ -75,6 +76,8 @@ describe('entrega Comercial a Studio', () => {
     if (!first.ok) return
     expect(first.created).toBe(true)
     expect(first.project.external.comercial).toBe('10000000-0000-4000-8000-000000000002')
+    expect(first.project.demo).toBe(false)
+    expect(first.project.owner).toBe('')
     expect(first.project.history.some((event) => event.message.includes('Carta digital'))).toBe(true)
 
     const again = store.importComercialHandoff(JSON.stringify(alta))
