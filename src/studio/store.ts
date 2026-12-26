@@ -403,8 +403,9 @@ export function createStudioStore(options: {
         const updated: Project = {
           ...existing,
           name: draft.name,
-          owner: draft.owner,
-          dueDate: draft.dueDate,
+          // Comercial no envía responsable ni, a veces, fecha: no se borra lo que ya se puso en Studio.
+          owner: draft.owner || existing.owner,
+          dueDate: draft.dueDate || existing.dueDate,
           status: draft.status,
           demo: false,
           handoffRevision: draft.revision,

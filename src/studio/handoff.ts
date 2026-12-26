@@ -21,7 +21,16 @@ const DATE_KEYS = ['start', 'due'] as const
 const OWNER_KEYS = ['project', 'commercial'] as const
 const MAX_REVISION = 2147483647
 const MAX_ITEMS = 100
-const CONTACT = /@|\+34|tel[eé]fono|correo|\b\d{9}\b/i
+const EMAIL = /[^\s@"]+@[^\s@"]+\.[a-z]{2,}/i
+// Teléfono español: 9 cifras que empiezan por 6, 7, 8 o 9, con o sin +34 y con espacios, puntos o guiones.
+const PHONE = /(?:\+|00)?(?:34[\s.-]*)?\b[6789](?:[\s.-]*\d){8}\b/
+
+function textValues(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(textValues)
+  if (value !== null && typeof value === 'object') return Object.values(value).flatMap(textValues)
+  return []
+}
 
 const STUDIO_STATUS: Record<(typeof STATUSES)[number], ProjectStatus | null> = {
   pending: 'nuevo',
@@ -90,8 +99,9 @@ function isRfc3339(value: unknown): value is string {
   return hours <= 23 && minutes <= 59 && seconds <= 60
 }
 
+/** Busca correos y teléfonos en los textos; las palabras «correo» o «teléfono» solas son requisitos, no datos. */
 export function containsContactData(raw: unknown): boolean {
-  return CONTACT.test(JSON.stringify(raw))
+  return textValues(raw).some((text) => EMAIL.test(text) || PHONE.test(text))
 }
 
 export function validateStudioHandoff(raw: unknown): { ok: true } | { ok: false; reason: string } {

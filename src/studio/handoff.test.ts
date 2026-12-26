@@ -103,4 +103,36 @@ describe('entrega Comercial a Studio', () => {
   it('rechaza un archivo ilegible', () => {
     expect(parseHandoffFile('{roto')).toEqual({ ok: false, reason: 'No se ha podido leer el archivo.' })
   })
+
+  it('detecta correos y teléfonos con espacios o guiones, pero no las palabras sueltas', () => {
+    const con = (text: string) => {
+      const copia = structuredClone(alta)
+      copia.project.requirements[0].description = text
+      return studioDraftFromHandoff(copia).ok
+    }
+    expect(con('Llamar al 600 111 222')).toBe(false)
+    expect(con('Llamar al 600-11-12-22')).toBe(false)
+    expect(con('Llamar al +34 912.345.678')).toBe(false)
+    expect(con('Escribir a cliente@ejemplo.es')).toBe(false)
+    expect(con('Formulario de contacto que envíe un correo al negocio')).toBe(true)
+    expect(con('Botón de WhatsApp con el teléfono del local')).toBe(true)
+    expect(con('Enlace al perfil @negocio de Instagram')).toBe(true)
+    const revisionLarga = structuredClone(alta)
+    revisionLarga.revision = 123456789
+    expect(studioDraftFromHandoff(revisionLarga).ok).toBe(true)
+  })
+
+  it('una revisión nueva no borra el responsable ni la fecha puestos en Studio', () => {
+    const store = createStudioStore({ storage: memory(), now: () => '2026-12-25T18:00:00.000Z' })
+    const first = store.importComercialHandoff(JSON.stringify(alta))
+    if (!first.ok) throw new Error(first.reason)
+    store.updateDetails(first.project.id, { owner: 'Persona ficticia', dueDate: '2026-12-22' })
+    const newer = structuredClone(alta)
+    newer.revision = 2
+    newer.project.dates.due = null
+    const updated = store.importComercialHandoff(JSON.stringify(newer))
+    if (!updated.ok) throw new Error(updated.reason)
+    expect(updated.project.owner).toBe('Persona ficticia')
+    expect(updated.project.dueDate).toBe('2026-12-22')
+  })
 })

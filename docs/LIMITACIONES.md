@@ -9,4 +9,5 @@
 - No hay cuentas de usuario. Quien abre el navegador ve los proyectos de ese navegador.
 - La build de `dist/` usa el enrutado del navegador. Para verla hace falta `npm run preview`. El archivo `dist/index.html` no funciona al abrirlo directamente. La web exportada sí.
 - ComeCerca, Experience, Central y Radar no están conectados. Comercial solo entra como archivo local 0.1.0, sin red. El pie de la plantilla de restaurante lo dice.
+- Al importar una entrega, Studio aplica el estado del contrato sin pasar por el control de calidad de «preparado» o «entregado». Una cancelación de un proyecto ya importado se rechaza igual que una nueva: Studio 1.0 no tiene ese estado.
 - Care, IA, Automatizaciones y Aplicaciones no están operativos.
