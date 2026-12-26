@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createStudioStore, type KeyValueStorage } from './store'
-import { parseHandoffFile, studioDraftFromHandoff, validateStudioHandoff } from './handoff'
+import { classifyHandoff, parseHandoffFile, studioDraftFromHandoff, validateStudioHandoff } from './handoff'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const alta = JSON.parse(readFileSync(resolve(here, '../fixtures/alta-ficticia.json'), 'utf8'))
@@ -31,7 +31,8 @@ describe('entrega Comercial a Studio', () => {
       name: 'Web ficticia Delta',
       client: 'Cliente pendiente de completar en Studio',
       status: 'nuevo',
-      templateId: 'servicios',
+      templateId: 'restaurante',
+      sector: 'Restauración',
       dueDate: '2026-12-20',
       demo: false,
       owner: '',
@@ -78,7 +79,16 @@ describe('entrega Comercial a Studio', () => {
     expect(first.project.external.comercial).toBe('10000000-0000-4000-8000-000000000002')
     expect(first.project.demo).toBe(false)
     expect(first.project.owner).toBe('')
+    expect(first.project.templateId).toBe('restaurante')
+    expect(first.project.sector).toBe('Restauración')
+    expect(first.project.content.brandName).toBe('Web ficticia Delta')
+    expect(first.project.content.logoText).toBe('Web ficticia Delta')
+    expect(first.project.content.seoTitle).toContain('Web ficticia Delta')
+    expect(first.project.content.seoTitle).not.toContain('Mar de Olivos')
+    expect(first.project.content.footerNote).toContain('Web ficticia Delta')
+    expect(first.project.content.footerNote).not.toContain('Mar de Olivos')
     expect(first.project.history.some((event) => event.message.includes('Carta digital'))).toBe(true)
+    expect(first.project.history.some((event) => event.message.includes('plantilla Restaurante'))).toBe(true)
 
     const again = store.importComercialHandoff(JSON.stringify(alta))
     expect(again).toEqual({
@@ -102,6 +112,26 @@ describe('entrega Comercial a Studio', () => {
 
   it('rechaza un archivo ilegible', () => {
     expect(parseHandoffFile('{roto')).toEqual({ ok: false, reason: 'No se ha podido leer el archivo.' })
+  })
+
+  it('elige la plantilla por el briefing y deja servicios si no hay pista', () => {
+    expect(classifyHandoff('Web de la clínica', ['Horario: Citas de mañana.'])).toEqual({
+      templateId: 'clinica',
+      sector: 'Salud',
+    })
+    expect(classifyHandoff('Web ficticia Norte', ['Texto: Presentar el despacho.'])).toEqual({
+      templateId: 'servicios',
+      sector: 'Servicios profesionales',
+    })
+    const clinica = structuredClone(alta)
+    clinica.project.title = 'Web ficticia Alba'
+    clinica.project.requirements[0].title = 'Citas'
+    clinica.project.requirements[0].description = 'Mostrar el horario de la clínica dental.'
+    const result = studioDraftFromHandoff(clinica)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.draft.templateId).toBe('clinica')
+    expect(result.draft.sector).toBe('Salud')
   })
 
   it('detecta correos y teléfonos con espacios o guiones, pero no las palabras sueltas', () => {

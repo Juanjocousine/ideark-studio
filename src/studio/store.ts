@@ -424,6 +424,14 @@ export function createStudioStore(options: {
       }
 
       const template = getTemplate(draft.templateId)
+      const content = template.createContent()
+      const demoName = content.brandName
+      content.brandName = draft.name
+      content.logoText = draft.name
+      if (demoName) {
+        content.seoTitle = content.seoTitle.split(demoName).join(draft.name)
+        content.footerNote = content.footerNote.split(demoName).join(draft.name)
+      }
       const project: Project = {
         id: `prj_${makeId()}`,
         code: nextCode(snapshot.projects),
@@ -438,9 +446,9 @@ export function createStudioStore(options: {
         dueDate: draft.dueDate,
         updatedAt: stamp,
         contentRevision: 1,
-        content: template.createContent(),
+        content,
         history: [
-          { id: makeId(), at: stamp, message: `Proyecto creado desde la entrega ${draft.deliveryId} de Comercial.` },
+          { id: makeId(), at: stamp, message: `Proyecto creado desde la entrega ${draft.deliveryId} de Comercial con la plantilla ${template.name}.` },
           ...briefingEvents,
         ],
         incidents: [],

@@ -5,6 +5,8 @@
  * teléfonos, correos ni importes. Studio no llama a ningún servicio.
  */
 
+import { getTemplate } from '../site/registry'
+import type { TemplateId } from '../site/model'
 import type { ProjectStatus } from './types'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -31,6 +33,30 @@ function textValues(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(textValues)
   if (value !== null && typeof value === 'object') return Object.values(value).flatMap(textValues)
   return []
+}
+
+const TEMPLATE_HINTS: { id: TemplateId; words: string[] }[] = [
+  { id: 'restaurante', words: ['restaurante', 'carta digital', 'platos', 'menu del dia', 'cocina', 'fonda', 'marisqueria', 'tapas', 'reserva de mesa'] },
+  { id: 'clinica', words: ['clinica', 'dental', 'dentista', 'fisioterapia', 'fisioterapeuta', 'medico', 'consulta medica', 'salud'] },
+  { id: 'belleza', words: ['peluqueria', 'estetica', 'belleza', 'manicura', 'barberia'] },
+  { id: 'reformas', words: ['reforma', 'reformas', 'albanil', 'fontanero', 'electricista', 'tejado', 'obra nueva'] },
+  { id: 'industria', words: ['industria', 'fabrica', 'mecanizado', 'nave industrial', 'b2b'] },
+]
+
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Elige plantilla y sector a partir del título y del briefing. Sin pistas, servicios. */
+export function classifyHandoff(title: string, briefing: string[]): { templateId: TemplateId; sector: string } {
+  const haystack = fold([title, ...briefing].join(' \n '))
+  let best: { id: TemplateId; score: number } | null = null
+  for (const hint of TEMPLATE_HINTS) {
+    const score = hint.words.reduce((sum, word) => sum + (haystack.includes(word) ? 1 : 0), 0)
+    if (score > 0 && (!best || score > best.score)) best = { id: hint.id, score }
+  }
+  const template = getTemplate(best?.id ?? 'servicios')
+  return { templateId: template.id as TemplateId, sector: template.sector }
 }
 
 const STUDIO_STATUS: Record<(typeof STATUSES)[number], ProjectStatus | null> = {
@@ -228,16 +254,17 @@ export function studioDraftFromHandoff(raw: unknown): HandoffResult {
       .filter((item) => item.status === 'accepted')
       .map((item) => `Extra aceptado: ${item.title}`),
   ]
+  const classified = classifyHandoff(pack.project.title, briefing)
 
   return {
     ok: true,
     draft: {
       name: pack.project.title.trim(),
       client: 'Cliente pendiente de completar en Studio',
-      sector: 'Pendiente de clasificar',
+      sector: classified.sector,
       owner: '',
       dueDate: pack.project.dates.due ?? '',
-      templateId: 'servicios',
+      templateId: classified.templateId,
       status,
       demo: false,
       comercialId: pack.project.id,
