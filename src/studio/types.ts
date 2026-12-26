@@ -64,6 +64,7 @@ export type Project = {
   estimateMinutes: number | null
   external: ExternalRefs
   demo: boolean
+  handoffRevision?: number
 }
 
 export type StudioState = {

@@ -2,6 +2,7 @@ import type { IdearkSystemId } from '../contracts/ideark'
 import { getTemplate } from '../site/registry'
 import type { QaReport } from '../site/qa'
 import type { SiteContent } from '../site/model'
+import { parseHandoffFile } from './handoff'
 import { canUseStatus, statusChangeMessage } from './metrics'
 import { createDemoProjects } from './seed'
 import {
@@ -57,6 +58,9 @@ export type StudioStore = {
   restoreDemos: () => number
   exportState: () => string
   importState: (raw: string) => { ok: true } | { ok: false; reason: string }
+  importComercialHandoff: (raw: string) =>
+    | { ok: true; project: Project; created: boolean }
+    | { ok: false; reason: string }
 }
 
 function nextCode(projects: Project[]): string {
@@ -379,6 +383,78 @@ export function createStudioStore(options: {
       return missing.length
     },
     exportState: () => serialize(),
+    importComercialHandoff(raw) {
+      const parsed = parseHandoffFile(raw)
+      if (!parsed.ok) return parsed
+      const draft = parsed.draft
+      const existing = snapshot.projects.find((project) => project.external.comercial === draft.comercialId)
+      const stamp = now()
+      const briefingEvents = draft.briefing.map((line) => ({
+        id: makeId(),
+        at: stamp,
+        message: `Briefing: ${line}`,
+      }))
+
+      if (existing) {
+        const currentRevision = existing.handoffRevision ?? 0
+        if (draft.revision <= currentRevision) {
+          return { ok: false, reason: 'Esta entrega ya está en Studio con la misma revisión o una posterior.' }
+        }
+        const updated: Project = {
+          ...existing,
+          name: draft.name,
+          // Comercial no envía responsable ni, a veces, fecha: no se borra lo que ya se puso en Studio.
+          owner: draft.owner || existing.owner,
+          dueDate: draft.dueDate || existing.dueDate,
+          status: draft.status,
+          demo: false,
+          handoffRevision: draft.revision,
+          updatedAt: stamp,
+          history: [
+            { id: makeId(), at: stamp, message: `Entrega de Comercial actualizada a la revisión ${draft.revision}.` },
+            ...briefingEvents,
+            ...existing.history,
+          ],
+        }
+        commit({
+          ...snapshot,
+          projects: snapshot.projects.map((project) => (project.id === existing.id ? updated : project)),
+        }, true)
+        return { ok: true, project: updated, created: false }
+      }
+
+      const template = getTemplate(draft.templateId)
+      const project: Project = {
+        id: `prj_${makeId()}`,
+        code: nextCode(snapshot.projects),
+        name: draft.name,
+        client: draft.client,
+        sector: draft.sector,
+        product: 'web',
+        templateId: template.id,
+        owner: draft.owner,
+        status: draft.status,
+        createdAt: stamp,
+        dueDate: draft.dueDate,
+        updatedAt: stamp,
+        contentRevision: 1,
+        content: template.createContent(),
+        history: [
+          { id: makeId(), at: stamp, message: `Proyecto creado desde la entrega ${draft.deliveryId} de Comercial.` },
+          ...briefingEvents,
+        ],
+        incidents: [],
+        qa: null,
+        exports: [],
+        time: emptyTime(),
+        estimateMinutes: null,
+        external: { ...emptyExternal(), comercial: draft.comercialId },
+        demo: false,
+        handoffRevision: draft.revision,
+      }
+      commit({ ...snapshot, projects: [project, ...snapshot.projects] }, true)
+      return { ok: true, project, created: true }
+    },
     importState(raw) {
       try {
         const parsed = JSON.parse(raw) as Partial<Persisted>
