@@ -22,8 +22,9 @@ const OWNER_KEYS = ['project', 'commercial'] as const
 const MAX_REVISION = 2147483647
 const MAX_ITEMS = 100
 const EMAIL = /[^\s@"]+@[^\s@"]+\.[a-z]{2,}/i
-// Teléfono español: 9 cifras que empiezan por 6, 7, 8 o 9, con o sin +34 y con espacios, puntos o guiones.
-const PHONE = /(?:\+|00)?(?:34[\s.-]*)?\b[6789](?:[\s.-]*\d){8}\b/
+// Teléfono español: 9 cifras que empiezan por 6, 7, 8 o 9, con o sin +34/0034 (también pegado, como en
+// «+34600111222» o «wa.me/34600111222») y con espacios, puntos o guiones. No puede ir pegado a otras cifras.
+const PHONE = /(?<!\d)(?:(?:\+|00)?34[\s.-]*)?[6789](?:[\s.-]*\d){8}(?!\d)/
 
 function textValues(value: unknown): string[] {
   if (typeof value === 'string') return [value]
