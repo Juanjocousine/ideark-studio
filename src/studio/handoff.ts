@@ -39,7 +39,7 @@ const TEMPLATE_HINTS: { id: TemplateId; words: string[] }[] = [
   { id: 'restaurante', words: ['restaurante', 'carta digital', 'platos', 'menu del dia', 'fonda', 'marisqueria', 'tapas', 'reserva de mesa'] },
   { id: 'clinica', words: ['clinica', 'dental', 'dentista', 'fisioterapia', 'fisioterapeuta', 'medico', 'consulta medica', 'salud'] },
   { id: 'belleza', words: ['peluqueria', 'estetica', 'belleza', 'manicura', 'barberia'] },
-  { id: 'reformas', words: ['reforma', 'reformas', 'albanil', 'fontanero', 'electricista', 'tejado', 'obra nueva'] },
+  { id: 'reformas', words: ['reforma', 'albanil', 'fontanero', 'electricista', 'tejado', 'obra nueva'] },
   { id: 'industria', words: ['industria', 'fabrica', 'mecanizado', 'nave industrial', 'b2b'] },
 ]
 
@@ -50,11 +50,13 @@ function fold(text: string): string {
 /** Elige plantilla y sector a partir del título y del briefing. Sin pistas, servicios. */
 export function classifyHandoff(title: string, briefing: string[]): { templateId: TemplateId; sector: string } {
   // Palabras completas: «salud» no debe saltar con «saludo» ni «fonda» con «fondant».
+  // Se admite el plural (-s, -es): «clínicas dentales», «restaurantes», «peluquerías».
   const words = ` ${fold([title, ...briefing].join(' ')).replace(/[^a-z0-9]+/g, ' ')} `
+  const has = (word: string) => [` ${word} `, ` ${word}s `, ` ${word}es `].some((form) => words.includes(form))
   let best: { id: TemplateId; score: number } | null = null
   let tie = false
   for (const hint of TEMPLATE_HINTS) {
-    const score = hint.words.reduce((sum, word) => sum + (words.includes(` ${word} `) ? 1 : 0), 0)
+    const score = hint.words.reduce((sum, word) => sum + (has(word) ? 1 : 0), 0)
     if (score === 0) continue
     if (!best || score > best.score) {
       best = { id: hint.id, score }

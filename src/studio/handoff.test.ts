@@ -133,6 +133,12 @@ describe('entrega Comercial a Studio', () => {
     expect(classifyHandoff('Web ficticia', ['Texto: Reforma de cocina y menú del día para operarios.'])).toEqual(servicios)
     expect(classifyHandoff('Web ficticia', ['Texto: Reforma de cocina y baño.']).templateId).toBe('reformas')
     expect(classifyHandoff('Web ficticia', ['Texto: Menú del día y tapas.']).templateId).toBe('restaurante')
+    // El plural cuenta como la palabra; «Reformas» no puntúa doble.
+    expect(classifyHandoff('Web para dos clínicas dentales', []).templateId).toBe('clinica')
+    expect(classifyHandoff('Grupo de restaurantes ficticio', []).templateId).toBe('restaurante')
+    expect(classifyHandoff('Cadena de peluquerías ficticia', []).templateId).toBe('belleza')
+    expect(classifyHandoff('Electricistas ficticios', []).templateId).toBe('reformas')
+    expect(classifyHandoff('Reformas y menú del día', []).templateId).toBe('servicios')
     const clinica = structuredClone(alta)
     clinica.project.title = 'Web ficticia Alba'
     clinica.project.requirements[0].title = 'Citas'
