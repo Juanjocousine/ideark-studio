@@ -123,6 +123,16 @@ describe('entrega Comercial a Studio', () => {
       templateId: 'servicios',
       sector: 'Servicios profesionales',
     })
+    // Palabras sueltas dentro de otras o empates no deben cambiar de plantilla.
+    const servicios = { templateId: 'servicios', sector: 'Servicios profesionales' }
+    expect(classifyHandoff('Asesoría ficticia', ['Texto: Presentar el despacho. Un saludo.'])).toEqual(servicios)
+    expect(classifyHandoff('Tienda ficticia', ['Texto: Productos saludables.'])).toEqual(servicios)
+    expect(classifyHandoff('Pastelería ficticia', ['Texto: Tartas de fondant.'])).toEqual(servicios)
+    expect(classifyHandoff('Academia ficticia', ['Texto: Clases de cocina.'])).toEqual(servicios)
+    expect(classifyHandoff('Mudanzas ficticias', ['Texto: Desmontaje industrial.'])).toEqual(servicios)
+    expect(classifyHandoff('Web ficticia', ['Texto: Reforma de cocina y menú del día para operarios.'])).toEqual(servicios)
+    expect(classifyHandoff('Web ficticia', ['Texto: Reforma de cocina y baño.']).templateId).toBe('reformas')
+    expect(classifyHandoff('Web ficticia', ['Texto: Menú del día y tapas.']).templateId).toBe('restaurante')
     const clinica = structuredClone(alta)
     clinica.project.title = 'Web ficticia Alba'
     clinica.project.requirements[0].title = 'Citas'
@@ -168,5 +178,29 @@ describe('entrega Comercial a Studio', () => {
     if (!updated.ok) throw new Error(updated.reason)
     expect(updated.project.owner).toBe('Persona ficticia')
     expect(updated.project.dueDate).toBe('2026-12-22')
+    expect(updated.project.handoffDeliveryId).toBe(newer.deliveryId)
+  })
+
+  it('la copia no hereda el UUID de Comercial y el UUID no distingue mayúsculas', () => {
+    const store = createStudioStore({ storage: memory(), now: () => '2026-12-25T18:00:00.000Z' })
+    const first = store.importComercialHandoff(JSON.stringify(alta))
+    if (!first.ok) throw new Error(first.reason)
+    expect(first.project.handoffDeliveryId).toBe(alta.deliveryId)
+
+    const copy = store.duplicateProject(first.project.id)
+    expect(copy?.external.comercial).toBe('')
+    expect(copy?.handoffRevision).toBeUndefined()
+    expect(copy?.handoffDeliveryId).toBeUndefined()
+
+    const newer = structuredClone(alta)
+    newer.revision = 2
+    newer.project.id = String(alta.project.id).toUpperCase()
+    newer.deliveryId = '10000000-0000-4000-8000-000000000099'
+    const updated = store.importComercialHandoff(JSON.stringify(newer))
+    if (!updated.ok) throw new Error(updated.reason)
+    expect(updated.created).toBe(false)
+    expect(updated.project.id).toBe(first.project.id)
+    expect(updated.project.handoffDeliveryId).toBe(newer.deliveryId)
+    expect(store.getState().projects.filter((project) => project.external.comercial.toLowerCase() === String(alta.project.id).toLowerCase())).toHaveLength(1)
   })
 })

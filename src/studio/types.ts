@@ -65,6 +65,7 @@ export type Project = {
   external: ExternalRefs
   demo: boolean
   handoffRevision?: number
+  handoffDeliveryId?: string
 }
 
 export type StudioState = {

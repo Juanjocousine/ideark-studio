@@ -266,6 +266,11 @@ export function createStudioStore(options: {
         time: emptyTime(),
         history: [{ id: makeId(), at: stamp, message: `Duplicado desde ${source.code}.` }],
         incidents: source.incidents.map((incident) => ({ ...incident, id: makeId() })),
+        // La copia no hereda el vínculo de Comercial: si no, una entrega nueva
+        // actualizaría la copia o dejaría dos destinos para el mismo UUID.
+        external: emptyExternal(),
+        handoffRevision: undefined,
+        handoffDeliveryId: undefined,
       }
       commit({ ...snapshot, projects: [copy, ...snapshot.projects] }, true)
       return copy
@@ -387,7 +392,12 @@ export function createStudioStore(options: {
       const parsed = parseHandoffFile(raw)
       if (!parsed.ok) return parsed
       const draft = parsed.draft
-      const existing = snapshot.projects.find((project) => project.external.comercial === draft.comercialId)
+      const comercialKey = draft.comercialId.toLowerCase()
+      const matches = snapshot.projects.filter((project) => project.external.comercial.toLowerCase() === comercialKey)
+      if (matches.length > 1) {
+        return { ok: false, reason: 'Hay más de un proyecto con ese UUID de Comercial. Revisa las copias antes de importar.' }
+      }
+      const existing = matches[0]
       const stamp = now()
       const briefingEvents = draft.briefing.map((line) => ({
         id: makeId(),
@@ -409,6 +419,7 @@ export function createStudioStore(options: {
           status: draft.status,
           demo: false,
           handoffRevision: draft.revision,
+          handoffDeliveryId: draft.deliveryId,
           updatedAt: stamp,
           history: [
             { id: makeId(), at: stamp, message: `Entrega de Comercial actualizada a la revisión ${draft.revision}.` },
@@ -459,6 +470,7 @@ export function createStudioStore(options: {
         external: { ...emptyExternal(), comercial: draft.comercialId },
         demo: false,
         handoffRevision: draft.revision,
+        handoffDeliveryId: draft.deliveryId,
       }
       commit({ ...snapshot, projects: [project, ...snapshot.projects] }, true)
       return { ok: true, project, created: true }
