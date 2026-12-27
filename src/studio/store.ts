@@ -2,7 +2,7 @@ import type { IdearkSystemId } from '../contracts/ideark'
 import { getTemplate } from '../site/registry'
 import type { QaReport } from '../site/qa'
 import type { SiteContent } from '../site/model'
-import { parseHandoffFile } from './handoff'
+import { cancelledHandoffFromFile, parseHandoffFile } from './handoff'
 import { canUseStatus, statusChangeMessage } from './metrics'
 import { createDemoProjects } from './seed'
 import {
@@ -59,7 +59,7 @@ export type StudioStore = {
   exportState: () => string
   importState: (raw: string) => { ok: true } | { ok: false; reason: string }
   importComercialHandoff: (raw: string) =>
-    | { ok: true; project: Project; created: boolean }
+    | { ok: true; project: Project; created: boolean; cancelled?: boolean }
     | { ok: false; reason: string }
 }
 
@@ -389,6 +389,51 @@ export function createStudioStore(options: {
     },
     exportState: () => serialize(),
     importComercialHandoff(raw) {
+      const cancelled = cancelledHandoffFromFile(raw)
+      if (cancelled.ok) {
+        const comercialKey = cancelled.comercialId.toLowerCase()
+        const matches = snapshot.projects.filter((project) => project.external.comercial.toLowerCase() === comercialKey)
+        if (matches.length > 1) {
+          return { ok: false, reason: 'Hay más de un proyecto con ese UUID de Comercial. Revisa las copias antes de importar.' }
+        }
+        const existing = matches[0]
+        if (!existing) {
+          return { ok: false, reason: 'Studio 1.0 no tiene un estado cancelado. Esta entrega no se convierte en proyecto.' }
+        }
+        const currentRevision = existing.handoffRevision ?? 0
+        if (cancelled.revision <= currentRevision) {
+          return { ok: false, reason: 'Esta entrega ya está en Studio con la misma revisión o una posterior.' }
+        }
+        const stamp = now()
+        const incident: Incident = {
+          id: makeId(),
+          title: 'Comercial canceló el proyecto',
+          detail: `La entrega ${cancelled.deliveryId} llega con revisión ${cancelled.revision}. Studio 1.0 no tiene estado cancelado: el proyecto se conserva y queda esta incidencia.`,
+          severity: 'alta',
+          status: 'abierta',
+          createdAt: stamp,
+          resolvedAt: null,
+        }
+        const updated: Project = {
+          ...existing,
+          handoffRevision: cancelled.revision,
+          handoffDeliveryId: cancelled.deliveryId,
+          updatedAt: stamp,
+          incidents: [incident, ...existing.incidents],
+          history: [
+            { id: makeId(), at: stamp, message: `Comercial canceló el proyecto en la revisión ${cancelled.revision}.` },
+            { id: makeId(), at: stamp, message: `Incidencia abierta: ${incident.title}.` },
+            ...existing.history,
+          ],
+        }
+        commit({
+          ...snapshot,
+          projects: snapshot.projects.map((project) => (project.id === existing.id ? updated : project)),
+        }, true)
+        return { ok: true, project: updated, created: false, cancelled: true }
+      }
+      if (cancelled.cancelled) return { ok: false, reason: cancelled.reason }
+
       const parsed = parseHandoffFile(raw)
       if (!parsed.ok) return parsed
       const draft = parsed.draft

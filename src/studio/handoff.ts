@@ -289,3 +289,37 @@ export function parseHandoffFile(raw: string): HandoffResult {
     return { ok: false, reason: 'No se ha podido leer el archivo.' }
   }
 }
+
+export type CancelledHandoff =
+  | { ok: true; comercialId: string; deliveryId: string; revision: number }
+  | { ok: false; cancelled: boolean; reason: string }
+
+/** Una cancelación no crea proyecto. Si el UUID ya está en Studio, el almacén la anota. */
+export function cancelledHandoffFromFile(raw: string): CancelledHandoff {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw) as unknown
+  } catch {
+    return { ok: false, cancelled: false, reason: 'No se ha podido leer el archivo.' }
+  }
+  const pack = asRecord(parsed)
+  const project = pack ? asRecord(pack.project) : null
+  if (!project || project.status !== 'cancelled') {
+    return { ok: false, cancelled: false, reason: '' }
+  }
+  if (containsContactData(parsed)) {
+    return { ok: false, cancelled: true, reason: 'La entrega no debe incluir datos de contacto.' }
+  }
+  const checked = validateStudioHandoff(parsed)
+  if (!checked.ok) return { ok: false, cancelled: true, reason: checked.reason }
+  const valid = parsed as { deliveryId: string; revision: number; project: { id: string; product: { id: string } } }
+  if (valid.project.product.id !== 'web') {
+    return { ok: false, cancelled: true, reason: 'Studio 1.0 solo produce webs. Este producto no se convierte.' }
+  }
+  return {
+    ok: true,
+    comercialId: valid.project.id,
+    deliveryId: valid.deliveryId,
+    revision: valid.revision,
+  }
+}

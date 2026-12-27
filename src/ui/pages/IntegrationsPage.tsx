@@ -39,9 +39,11 @@ export function IntegrationsPage() {
               setError(null)
               setCreatedId(result.project.id)
               setMessage(
-                result.created
-                  ? `Proyecto ${result.project.code} creado desde Comercial.`
-                  : `Proyecto ${result.project.code} actualizado con la revisión nueva.`,
+                result.cancelled
+                  ? `Cancelación de Comercial anotada en ${result.project.code}. El proyecto se conserva.`
+                  : result.created
+                    ? `Proyecto ${result.project.code} creado desde Comercial.`
+                    : `Proyecto ${result.project.code} actualizado con la revisión nueva.`,
               )
             }}
           />

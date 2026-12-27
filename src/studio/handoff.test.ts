@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createStudioStore, type KeyValueStorage } from './store'
-import { classifyHandoff, parseHandoffFile, studioDraftFromHandoff, validateStudioHandoff } from './handoff'
+import { cancelledHandoffFromFile, classifyHandoff, parseHandoffFile, studioDraftFromHandoff, validateStudioHandoff } from './handoff'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const alta = JSON.parse(readFileSync(resolve(here, '../fixtures/alta-ficticia.json'), 'utf8'))
@@ -202,5 +202,35 @@ describe('entrega Comercial a Studio', () => {
     expect(updated.project.id).toBe(first.project.id)
     expect(updated.project.handoffDeliveryId).toBe(newer.deliveryId)
     expect(store.getState().projects.filter((project) => project.external.comercial.toLowerCase() === String(alta.project.id).toLowerCase())).toHaveLength(1)
+  })
+
+  it('una cancelación nueva no crea proyecto y una ya importada queda anotada', () => {
+    expect(cancelledHandoffFromFile(JSON.stringify(cancelacion)).ok).toBe(true)
+    const store = createStudioStore({ storage: memory(), now: () => '2026-12-25T18:00:00.000Z' })
+    const before = store.getState().projects.length
+    expect(store.importComercialHandoff(JSON.stringify(cancelacion))).toEqual({
+      ok: false,
+      reason: 'Studio 1.0 no tiene un estado cancelado. Esta entrega no se convierte en proyecto.',
+    })
+    expect(store.getState().projects).toHaveLength(before)
+
+    const first = store.importComercialHandoff(JSON.stringify(alta))
+    if (!first.ok) throw new Error(first.reason)
+    const noted = store.importComercialHandoff(JSON.stringify(cancelacion))
+    expect(noted.ok).toBe(true)
+    if (!noted.ok) return
+    expect(noted.created).toBe(false)
+    expect(noted.cancelled).toBe(true)
+    expect(noted.project.id).toBe(first.project.id)
+    expect(noted.project.status).toBe(first.project.status)
+    expect(noted.project.handoffRevision).toBe(2)
+    expect(noted.project.incidents[0]?.title).toBe('Comercial canceló el proyecto')
+    expect(noted.project.history.some((event) => event.message.includes('canceló'))).toBe(true)
+    expect(store.getState().projects).toHaveLength(before + 1)
+
+    expect(store.importComercialHandoff(JSON.stringify(cancelacion))).toEqual({
+      ok: false,
+      reason: 'Esta entrega ya está en Studio con la misma revisión o una posterior.',
+    })
   })
 })
