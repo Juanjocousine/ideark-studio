@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import JSZip from 'jszip'
+import { buildProjectZip } from '../site/zip'
 import { createStudioStore, type KeyValueStorage } from './store'
 import { cancelledHandoffFromFile, classifyHandoff, parseHandoffFile, studioDraftFromHandoff, validateStudioHandoff } from './handoff'
 
@@ -66,7 +68,7 @@ describe('entrega Comercial a Studio', () => {
     })
   })
 
-  it('crea el proyecto una sola vez y rechaza una revisión que no avanza', () => {
+  it('crea el proyecto una sola vez y rechaza una revisión que no avanza', async () => {
     const store = createStudioStore({
       storage: memory(),
       now: () => '2026-12-25T18:00:00.000Z',
@@ -87,6 +89,13 @@ describe('entrega Comercial a Studio', () => {
     expect(first.project.content.seoTitle).not.toContain('Mar de Olivos')
     expect(first.project.content.footerNote).toContain('Web ficticia Delta')
     expect(first.project.content.footerNote).not.toContain('Mar de Olivos')
+    expect(first.project.content.about).toContain('Carta digital: Mostrar los platos sintéticos de prueba.')
+    expect(first.project.content.hero.subtitle).toContain('Carta digital')
+    expect(first.project.content.hero.title).toBe('Web ficticia Delta')
+    expect(first.project.content.phone).toBe('')
+    expect(first.project.content.email).toBe('')
+    expect(first.project.content.whatsapp).toBe('')
+    expect(JSON.stringify(first.project.content)).not.toMatch(/Mar de Olivos|Fuego|mardeolivos|600 000 101|Cliente de demostración/i)
     expect(first.project.history.some((event) => event.message.includes('Carta digital'))).toBe(true)
     expect(first.project.history.some((event) => event.message.includes('plantilla Restaurante'))).toBe(true)
 
@@ -107,7 +116,21 @@ describe('entrega Comercial a Studio', () => {
     expect(updated.project.id).toBe(first.project.id)
     expect(updated.project.name).toBe('Web ficticia Delta revisada')
     expect(updated.project.status).toBe('en_produccion')
+    expect(updated.project.content.brandName).toBe('Web ficticia Delta revisada')
+    expect(updated.project.content.hero.title).toBe('Web ficticia Delta revisada')
     expect(store.getState().projects.filter((project) => project.external.comercial === first.project.external.comercial)).toHaveLength(1)
+
+    const zip = await buildProjectZip({
+      name: first.project.name,
+      templateId: first.project.templateId,
+      content: first.project.content,
+    })
+    const archive = await JSZip.loadAsync(zip.buffer)
+    const html = await archive.file('web-ficticia-delta/index.html')?.async('string')
+    expect(html).toContain('Web ficticia Delta')
+    expect(html).toContain('Carta digital')
+    expect(html).toContain('Mostrar los platos sintéticos de prueba.')
+    expect(html).not.toMatch(/Mar de Olivos|Fuego,|mardeolivos|600 000 101|Cliente de demostración/i)
   })
 
   it('rechaza un archivo ilegible', () => {

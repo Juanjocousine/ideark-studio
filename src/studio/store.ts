@@ -2,7 +2,7 @@ import type { IdearkSystemId } from '../contracts/ideark'
 import { getTemplate } from '../site/registry'
 import type { QaReport } from '../site/qa'
 import type { SiteContent } from '../site/model'
-import { cancelledHandoffFromFile, parseHandoffFile } from './handoff'
+import { applyHandoffToContent, cancelledHandoffFromFile, parseHandoffFile } from './handoff'
 import { canUseStatus, statusChangeMessage } from './metrics'
 import { createDemoProjects } from './seed'
 import {
@@ -463,6 +463,8 @@ export function createStudioStore(options: {
           dueDate: draft.dueDate || existing.dueDate,
           status: draft.status,
           demo: false,
+          content: applyHandoffToContent(existing.content, draft),
+          contentRevision: existing.contentRevision + 1,
           handoffRevision: draft.revision,
           handoffDeliveryId: draft.deliveryId,
           updatedAt: stamp,
@@ -480,14 +482,7 @@ export function createStudioStore(options: {
       }
 
       const template = getTemplate(draft.templateId)
-      const content = template.createContent()
-      const demoName = content.brandName
-      content.brandName = draft.name
-      content.logoText = draft.name
-      if (demoName) {
-        content.seoTitle = content.seoTitle.split(demoName).join(draft.name)
-        content.footerNote = content.footerNote.split(demoName).join(draft.name)
-      }
+      const content = applyHandoffToContent(template.createContent(), draft)
       const project: Project = {
         id: `prj_${makeId()}`,
         code: nextCode(snapshot.projects),

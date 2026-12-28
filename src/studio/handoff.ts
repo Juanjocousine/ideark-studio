@@ -6,7 +6,7 @@
  */
 
 import { getTemplate } from '../site/registry'
-import type { TemplateId } from '../site/model'
+import type { SiteContent, TemplateId } from '../site/model'
 import type { ProjectStatus } from './types'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -282,6 +282,64 @@ export function studioDraftFromHandoff(raw: unknown): HandoffResult {
       briefing,
     },
   }
+}
+
+/**
+ * El proyecto nace con la plantilla, pero el cuerpo visible y el ZIP no pueden
+ * quedarse con el restaurante, la clínica o el despacho de demostración.
+ * El briefing sustituye textos, menú y preguntas. Teléfonos, correos y
+ * testimonios de la demo se vacían: Comercial no los envía y Studio no los inventa.
+ */
+export function applyHandoffToContent(content: SiteContent, draft: HandoffDraft): SiteContent {
+  const briefing = draft.briefing.map((line) => line.trim()).filter(Boolean)
+  const first = briefing[0] || draft.name
+  const next = structuredClone(content)
+  next.brandName = draft.name
+  next.logoText = draft.name
+  next.tagline = first
+  next.about = briefing.join('\n') || draft.name
+  next.seoTitle = draft.name
+  next.seoDescription = first
+  next.phone = ''
+  next.whatsapp = ''
+  next.email = ''
+  next.address = ''
+  next.city = ''
+  next.postalCode = ''
+  next.socials = []
+  next.testimonials = []
+  next.gallery = []
+  next.hours = [{ id: 'h-briefing', day: 'Horario', hours: 'Pendiente de completar con el briefing' }]
+  next.hero = {
+    ...next.hero,
+    kicker: draft.sector,
+    title: draft.name,
+    subtitle: first,
+    image: '',
+  }
+  next.menu = briefing.map((line, index) => {
+    const split = line.indexOf(':')
+    const name = (split >= 0 ? line.slice(0, split) : line).trim() || line
+    const description = (split >= 0 ? line.slice(split + 1) : line).trim() || line
+    return { id: `brief-${index + 1}`, group: 'Briefing', name, description, price: '' }
+  })
+  next.dailyMenu = {
+    name: 'Briefing',
+    price: '',
+    courses: briefing.length ? briefing : [draft.name],
+  }
+  next.faqs = briefing.map((line, index) => ({
+    id: `brief-faq-${index + 1}`,
+    q: (line.split(':')[0] || 'Requisito').trim(),
+    a: line,
+  }))
+  next.form = {
+    ...next.form,
+    intro: 'Formulario local de prueba. No envía datos a ningún servidor.',
+    note: 'La solicitud se registra en este dispositivo.',
+  }
+  next.footerNote = `${draft.name}. Borrador local a partir del briefing de Comercial. Contacto pendiente de completar en Studio.`
+  return next
 }
 
 export function parseHandoffFile(raw: string): HandoffResult {
