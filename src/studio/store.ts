@@ -2,6 +2,7 @@ import type { IdearkSystemId } from '../contracts/ideark'
 import { getTemplate } from '../site/registry'
 import type { QaReport } from '../site/qa'
 import type { SiteContent } from '../site/model'
+import { applyHandoffToContent, cancelledHandoffFromFile, parseHandoffFile } from './handoff'
 import { canUseStatus, statusChangeMessage } from './metrics'
 import { createDemoProjects } from './seed'
 import {
@@ -57,6 +58,9 @@ export type StudioStore = {
   restoreDemos: () => number
   exportState: () => string
   importState: (raw: string) => { ok: true } | { ok: false; reason: string }
+  importComercialHandoff: (raw: string) =>
+    | { ok: true; project: Project; created: boolean; cancelled?: boolean }
+    | { ok: false; reason: string }
 }
 
 function nextCode(projects: Project[]): string {
@@ -262,6 +266,11 @@ export function createStudioStore(options: {
         time: emptyTime(),
         history: [{ id: makeId(), at: stamp, message: `Duplicado desde ${source.code}.` }],
         incidents: source.incidents.map((incident) => ({ ...incident, id: makeId() })),
+        // La copia no hereda el vínculo de Comercial: si no, una entrega nueva
+        // actualizaría la copia o dejaría dos destinos para el mismo UUID.
+        external: emptyExternal(),
+        handoffRevision: undefined,
+        handoffDeliveryId: undefined,
       }
       commit({ ...snapshot, projects: [copy, ...snapshot.projects] }, true)
       return copy
@@ -379,6 +388,136 @@ export function createStudioStore(options: {
       return missing.length
     },
     exportState: () => serialize(),
+    importComercialHandoff(raw) {
+      const cancelled = cancelledHandoffFromFile(raw)
+      if (cancelled.ok) {
+        const comercialKey = cancelled.comercialId.toLowerCase()
+        const matches = snapshot.projects.filter((project) => project.external.comercial.toLowerCase() === comercialKey)
+        if (matches.length > 1) {
+          return { ok: false, reason: 'Hay más de un proyecto con ese UUID de Comercial. Revisa las copias antes de importar.' }
+        }
+        const existing = matches[0]
+        if (!existing) {
+          return { ok: false, reason: 'Studio 1.0 no tiene un estado cancelado. Esta entrega no se convierte en proyecto.' }
+        }
+        const currentRevision = existing.handoffRevision ?? 0
+        if (cancelled.revision <= currentRevision) {
+          return { ok: false, reason: 'Esta entrega ya está en Studio con la misma revisión o una posterior.' }
+        }
+        const stamp = now()
+        const incident: Incident = {
+          id: makeId(),
+          title: 'Comercial canceló el proyecto',
+          detail: `La entrega ${cancelled.deliveryId} llega con revisión ${cancelled.revision}. Studio 1.0 no tiene estado cancelado: el proyecto se conserva y queda esta incidencia.`,
+          severity: 'alta',
+          status: 'abierta',
+          createdAt: stamp,
+          resolvedAt: null,
+        }
+        const updated: Project = {
+          ...existing,
+          handoffRevision: cancelled.revision,
+          handoffDeliveryId: cancelled.deliveryId,
+          updatedAt: stamp,
+          incidents: [incident, ...existing.incidents],
+          history: [
+            { id: makeId(), at: stamp, message: `Comercial canceló el proyecto en la revisión ${cancelled.revision}.` },
+            { id: makeId(), at: stamp, message: `Incidencia abierta: ${incident.title}.` },
+            ...existing.history,
+          ],
+        }
+        commit({
+          ...snapshot,
+          projects: snapshot.projects.map((project) => (project.id === existing.id ? updated : project)),
+        }, true)
+        return { ok: true, project: updated, created: false, cancelled: true }
+      }
+      if (cancelled.cancelled) return { ok: false, reason: cancelled.reason }
+
+      const parsed = parseHandoffFile(raw)
+      if (!parsed.ok) return parsed
+      const draft = parsed.draft
+      const comercialKey = draft.comercialId.toLowerCase()
+      const matches = snapshot.projects.filter((project) => project.external.comercial.toLowerCase() === comercialKey)
+      if (matches.length > 1) {
+        return { ok: false, reason: 'Hay más de un proyecto con ese UUID de Comercial. Revisa las copias antes de importar.' }
+      }
+      const existing = matches[0]
+      const stamp = now()
+      const briefingEvents = draft.briefing.map((line) => ({
+        id: makeId(),
+        at: stamp,
+        message: `Briefing: ${line}`,
+      }))
+
+      if (existing) {
+        const currentRevision = existing.handoffRevision ?? 0
+        if (draft.revision <= currentRevision) {
+          return { ok: false, reason: 'Esta entrega ya está en Studio con la misma revisión o una posterior.' }
+        }
+        const updated: Project = {
+          ...existing,
+          name: draft.name,
+          client: existing.client === 'Cliente pendiente de completar en Studio' || !existing.client.trim()
+            ? draft.client
+            : existing.client,
+          // Comercial no envía responsable ni, a veces, fecha: no se borra lo que ya se puso en Studio.
+          owner: draft.owner || existing.owner,
+          dueDate: draft.dueDate || existing.dueDate,
+          status: draft.status,
+          demo: false,
+          content: applyHandoffToContent(existing.content, draft),
+          contentRevision: existing.contentRevision + 1,
+          handoffRevision: draft.revision,
+          handoffDeliveryId: draft.deliveryId,
+          updatedAt: stamp,
+          history: [
+            { id: makeId(), at: stamp, message: `Entrega de Comercial actualizada a la revisión ${draft.revision}.` },
+            ...briefingEvents,
+            ...existing.history,
+          ],
+        }
+        commit({
+          ...snapshot,
+          projects: snapshot.projects.map((project) => (project.id === existing.id ? updated : project)),
+        }, true)
+        return { ok: true, project: updated, created: false }
+      }
+
+      const template = getTemplate(draft.templateId)
+      const content = applyHandoffToContent(template.createContent(), draft)
+      const project: Project = {
+        id: `prj_${makeId()}`,
+        code: nextCode(snapshot.projects),
+        name: draft.name,
+        client: draft.client,
+        sector: draft.sector,
+        product: 'web',
+        templateId: template.id,
+        owner: draft.owner,
+        status: draft.status,
+        createdAt: stamp,
+        dueDate: draft.dueDate,
+        updatedAt: stamp,
+        contentRevision: 1,
+        content,
+        history: [
+          { id: makeId(), at: stamp, message: `Proyecto creado desde la entrega ${draft.deliveryId} de Comercial con la plantilla ${template.name}.` },
+          ...briefingEvents,
+        ],
+        incidents: [],
+        qa: null,
+        exports: [],
+        time: emptyTime(),
+        estimateMinutes: null,
+        external: { ...emptyExternal(), comercial: draft.comercialId },
+        demo: false,
+        handoffRevision: draft.revision,
+        handoffDeliveryId: draft.deliveryId,
+      }
+      commit({ ...snapshot, projects: [project, ...snapshot.projects] }, true)
+      return { ok: true, project, created: true }
+    },
     importState(raw) {
       try {
         const parsed = JSON.parse(raw) as Partial<Persisted>

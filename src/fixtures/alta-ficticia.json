@@ -1,0 +1,41 @@
+{
+  "contract": "ideark.studio.project-handoff",
+  "version": "0.1.0",
+  "source": "ideark-comercial",
+  "deliveryId": "10000000-0000-4000-8000-000000000001",
+  "revision": 1,
+  "emittedAt": "2026-11-25T12:00:00Z",
+  "project": {
+    "id": "10000000-0000-4000-8000-000000000002",
+    "saleId": "10000000-0000-4000-8000-000000000003",
+    "opportunityId": "10000000-0000-4000-8000-000000000004",
+    "title": "Web ficticia Delta",
+    "status": "pending",
+    "product": {
+      "id": "web",
+      "name": "Web profesional"
+    },
+    "requirements": [
+      {
+        "id": "10000000-0000-4000-8000-000000000005",
+        "title": "Carta digital",
+        "description": "Mostrar los platos sintéticos de prueba."
+      }
+    ],
+    "extras": [
+      {
+        "id": "10000000-0000-4000-8000-000000000006",
+        "title": "Segunda traducción de ejemplo",
+        "status": "accepted"
+      }
+    ],
+    "dates": {
+      "start": "2026-12-01",
+      "due": "2026-12-20"
+    },
+    "owners": {
+      "project": "10000000-0000-4000-8000-000000000007",
+      "commercial": "10000000-0000-4000-8000-000000000008"
+    }
+  }
+}
