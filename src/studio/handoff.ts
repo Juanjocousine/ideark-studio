@@ -269,7 +269,8 @@ export function studioDraftFromHandoff(raw: unknown): HandoffResult {
     ok: true,
     draft: {
       name: pack.project.title.trim(),
-      client: 'Cliente pendiente de completar en Studio',
+      // El contrato trae saleId: la venta ya está ganada. Comercial no envía el nombre.
+      client: 'Cliente ganado en Comercial',
       sector: classified.sector,
       owner: '',
       dueDate: pack.project.dates.due ?? '',

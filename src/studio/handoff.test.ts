@@ -31,7 +31,7 @@ describe('entrega Comercial a Studio', () => {
     if (!result.ok) return
     expect(result.draft).toMatchObject({
       name: 'Web ficticia Delta',
-      client: 'Cliente pendiente de completar en Studio',
+      client: 'Cliente ganado en Comercial',
       status: 'nuevo',
       templateId: 'restaurante',
       sector: 'Restauración',
@@ -83,6 +83,7 @@ describe('entrega Comercial a Studio', () => {
     expect(first.project.owner).toBe('')
     expect(first.project.templateId).toBe('restaurante')
     expect(first.project.sector).toBe('Restauración')
+    expect(first.project.client).toBe('Cliente ganado en Comercial')
     expect(first.project.content.brandName).toBe('Web ficticia Delta')
     expect(first.project.content.logoText).toBe('Web ficticia Delta')
     expect(first.project.content.seoTitle).toContain('Web ficticia Delta')
@@ -115,6 +116,7 @@ describe('entrega Comercial a Studio', () => {
     expect(updated.created).toBe(false)
     expect(updated.project.id).toBe(first.project.id)
     expect(updated.project.name).toBe('Web ficticia Delta revisada')
+    expect(updated.project.client).toBe('Cliente ganado en Comercial')
     expect(updated.project.status).toBe('en_produccion')
     expect(updated.project.content.brandName).toBe('Web ficticia Delta revisada')
     expect(updated.project.content.hero.title).toBe('Web ficticia Delta revisada')

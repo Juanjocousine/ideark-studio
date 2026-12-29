@@ -458,6 +458,9 @@ export function createStudioStore(options: {
         const updated: Project = {
           ...existing,
           name: draft.name,
+          client: existing.client === 'Cliente pendiente de completar en Studio' || !existing.client.trim()
+            ? draft.client
+            : existing.client,
           // Comercial no envía responsable ni, a veces, fecha: no se borra lo que ya se puso en Studio.
           owner: draft.owner || existing.owner,
           dueDate: draft.dueDate || existing.dueDate,
