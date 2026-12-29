@@ -47,6 +47,24 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
+const FORM_HREF: Record<string, string> = {
+  restaurante: '#reservas',
+  reformas: '#presupuesto',
+  clinica: '#cita',
+  belleza: '#reservas',
+  servicios: '#contacto',
+  industria: '#contacto',
+}
+
+const BRIEFING_HREF: Record<string, string> = {
+  restaurante: '#carta',
+  reformas: '#servicios',
+  clinica: '#especialidades',
+  belleza: '#tratamientos',
+  servicios: '#servicios',
+  industria: '#capacidades',
+}
+
 /** Elige plantilla y sector a partir del título y del briefing. Sin pistas, servicios. */
 export function classifyHandoff(title: string, briefing: string[]): { templateId: TemplateId; sector: string } {
   // Palabras completas: «salud» no debe saltar con «saludo» ni «fonda» con «fondant».
@@ -310,6 +328,14 @@ export function applyHandoffToContent(content: SiteContent, draft: HandoffDraft)
   next.socials = []
   next.testimonials = []
   next.gallery = []
+  next.team = []
+  next.cases = []
+  next.zones = []
+  next.stats = briefing.map((line, index) => ({
+    id: `brief-stat-${index + 1}`,
+    label: (line.split(':')[0] || 'Requisito').trim(),
+    value: line,
+  }))
   next.hours = [{ id: 'h-briefing', day: 'Horario', hours: 'Pendiente de completar con el briefing' }]
   next.hero = {
     ...next.hero,
@@ -317,12 +343,22 @@ export function applyHandoffToContent(content: SiteContent, draft: HandoffDraft)
     title: draft.name,
     subtitle: first,
     image: '',
+    cta: 'Contactar',
+    ctaHref: FORM_HREF[draft.templateId] ?? '#contacto',
+    secondaryCta: 'Ver el briefing',
+    secondaryHref: BRIEFING_HREF[draft.templateId] ?? '#contenido',
   }
   next.menu = briefing.map((line, index) => {
     const split = line.indexOf(':')
     const name = (split >= 0 ? line.slice(0, split) : line).trim() || line
     const description = (split >= 0 ? line.slice(split + 1) : line).trim() || line
     return { id: `brief-${index + 1}`, group: 'Briefing', name, description, price: '' }
+  })
+  next.services = briefing.map((line, index) => {
+    const split = line.indexOf(':')
+    const title = (split >= 0 ? line.slice(0, split) : line).trim() || line
+    const description = (split >= 0 ? line.slice(split + 1) : line).trim() || line
+    return { id: `brief-svc-${index + 1}`, title, description, price: '', meta: 'Briefing' }
   })
   next.dailyMenu = {
     name: 'Briefing',
@@ -336,8 +372,13 @@ export function applyHandoffToContent(content: SiteContent, draft: HandoffDraft)
   }))
   next.form = {
     ...next.form,
+    title: 'Contacto',
     intro: 'Formulario local de prueba. No envía datos a ningún servidor.',
     note: 'La solicitud se registra en este dispositivo.',
+    submitLabel: 'Registrar en este dispositivo',
+  }
+  for (const id of ['galeria', 'instalaciones', 'testimonios', 'equipo', 'proyectos', 'soluciones', 'comparativa', 'zonas', 'sectores']) {
+    if (id in next.sections) next.sections[id] = false
   }
   next.footerNote = `${draft.name}. Borrador local a partir del briefing de Comercial. Contacto pendiente de completar en Studio.`
   return next

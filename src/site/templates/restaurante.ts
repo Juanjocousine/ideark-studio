@@ -76,12 +76,12 @@ function body(content: SiteContent): string {
           </div>
         </div>
         <aside class="tonight">
-          <p>Esta noche</p>
+          <p>${e(content.dailyMenu.name === 'Briefing' ? 'Briefing' : 'Esta noche')}</p>
           ${media({ alt: content.hero.subtitle || content.brandName, image: content.hero.image, tone: content.colors.accent }, 3)}
           <strong>${e(content.tagline)}</strong>
         </aside>`,
       )}
-      ${block(content, 'carta', 'menu-board', `<p class="kicker">Carta</p><h2>Lo que sale de la cocina</h2>${menuBoard(content)}`)}
+      ${block(content, 'carta', 'menu-board', `<p class="kicker">Carta</p><h2>${e(content.menu[0]?.group === 'Briefing' ? 'Briefing' : 'Lo que sale de la cocina')}</h2>${menuBoard(content)}`)}
       ${block(
         content,
         'menu-dia',
@@ -90,7 +90,7 @@ function body(content: SiteContent): string {
           <p class="kicker">${e(content.dailyMenu.name)}</p>
           <h2>${e(content.dailyMenu.price)}</h2>
           <ol>${content.dailyMenu.courses.map((course) => `<li>${e(course)}</li>`).join('')}</ol>
-          <p>Incluye pan, bebida y café. La composición cambia con el mercado.</p>
+          ${content.dailyMenu.price ? '<p>Incluye pan, bebida y café. La composición cambia con el mercado.</p>' : ''}
         </div>`,
       )}
       ${block(
@@ -107,7 +107,7 @@ function body(content: SiteContent): string {
         content,
         'horarios',
         'hours-split',
-        `<div><p class="kicker">Visítanos</p><h2>Horarios</h2>${renderHours(content)}<p><a href="${telHref(content.phone)}">${e(content.phone)}</a></p></div>
+        `<div><p class="kicker">Visítanos</p><h2>Horarios</h2>${renderHours(content)}${content.phone ? `<p><a href="${telHref(content.phone)}">${e(content.phone)}</a></p>` : ''}</div>
          <div class="address-card">${renderMap(content)}${renderSocials(content)}</div>`,
       )}
       ${block(content, 'reservas', 'booking', renderForm(content))}

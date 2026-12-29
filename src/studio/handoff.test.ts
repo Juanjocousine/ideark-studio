@@ -132,7 +132,11 @@ describe('entrega Comercial a Studio', () => {
     expect(html).toContain('Web ficticia Delta')
     expect(html).toContain('Carta digital')
     expect(html).toContain('Mostrar los platos sintéticos de prueba.')
+    expect(html).toContain('Ver el briefing')
     expect(html).not.toMatch(/Mar de Olivos|Fuego,|mardeolivos|600 000 101|Cliente de demostración/i)
+    expect(html).not.toMatch(/Lo que sale de la cocina|Incluye pan, bebida y café|Esta noche|La sala y el pase|Notas de la sala|Reservar mesa/i)
+    expect(html).not.toContain('id="galeria"')
+    expect(html).not.toContain('id="testimonios"')
   })
 
   it('rechaza un archivo ilegible', () => {
